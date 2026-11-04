@@ -37,6 +37,6 @@ export function renderMenu(state) {
         <h3 id="appearance-title" class="eyebrow">Appearance</h3>
         <div class="segmented">${appearancePicker(state.settings.appearance)}</div>
       </section>
-      <p class="drawer-foot muted small">${app.name} v${version}</p>
+      <p class="drawer-foot muted small">${app.name} v${version} · <a href="${app.siteUrl}/privacy/" target="_blank" rel="noopener">Privacy</a></p>
     </aside>`;
 }

@@ -1,0 +1,79 @@
+/* The privacy policy page (privacy/index.html). Tournament colors, light and dark. */
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/figtree";
+
+:root {
+  --ground: #F2F4EE;
+  --surface: #FFFFFF;
+  --ink: #18211A;
+  --muted: #56615A;
+  --line: #DCE2D6;
+  --accent: #2F5D3A;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0F1511;
+    --surface: #18211B;
+    --ink: #E7EEE6;
+    --muted: #9DAA9F;
+    --line: #2A362D;
+    --accent: #7FC08E;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px/1.6 "Figtree Variable", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left));
+}
+
+h1, h2 {
+  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  line-height: 1.2;
+}
+
+h1 { font-size: 34px; margin: 32px 0 4px; }
+h2 { font-size: 20px; margin: 32px 0 8px; }
+
+a { color: var(--accent); }
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  text-decoration: none;
+}
+
+.muted { color: var(--muted); margin-top: 0; }
+
+.summary {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+ul { padding-left: 22px; }
+
+.back {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}

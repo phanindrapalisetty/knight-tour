@@ -64,6 +64,12 @@ npm run checklist -- android v0.6.1     # writes docs/testing/runs/v0.6.1-androi
 | SHARE-02 | Copy text, then paste it elsewhere | The button says "Copied" and the text pastes; if the phone blocks copying, the share sheet opens with the text instead | v0.6.0 | |
 | SHARE-03 | Read the shared message | It ends with `https://knight-zigg.bundl-spaces.com` | v0.6.1 | |
 
+## Links
+
+| ID | Check | Expected | Since | Removed in |
+|---|---|---|---|---|
+| LINK-01 | ☰ → **Privacy** at the bottom of the menu | The privacy policy opens in the phone's browser; going back returns to the app where you left it | v0.7.1 | |
+
 ## Saved progress
 
 | ID | Check | Expected | Since | Removed in |

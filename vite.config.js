@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import app from "./app.config.js";
@@ -33,16 +34,24 @@ function manifest() {
   };
 }
 
-// Fills %APP_NAME% and friends in index.html, and serves / emits manifest.json from app.config.js.
+// Fills %APP_NAME% and friends in the HTML pages, and serves / emits manifest.json from app.config.js.
 function appConfig() {
   const vars = {
     "%APP_NAME%": app.name,
     "%APP_DESCRIPTION%": app.description,
     "%APP_THEME_COLOR%": app.themeColor,
+    "%APP_SITE_URL%": app.siteUrl,
+    "%APP_DEVELOPER%": app.developer,
+    "%APP_CONTACT_EMAIL%": app.contactEmail,
   };
   return {
     name: "app-config",
-    transformIndexHtml: html => Object.entries(vars).reduce((out, [key, value]) => out.replaceAll(key, value), html),
+    transformIndexHtml(html, { path }) {
+      const out = Object.entries(vars).reduce((text, [key, value]) => text.replaceAll(key, value), html);
+      const unknown = out.match(/%APP_[A-Z_]+%/);
+      if (unknown) throw new Error(`${path}: ${unknown[0]} isn't defined in vite.config.js`);
+      return out;
+    },
     configureServer(server) {
       server.middlewares.use(`${base}manifest.json`, (_, res) => {
         res.setHeader("Content-Type", "application/manifest+json");
@@ -73,6 +82,8 @@ export default defineConfig({
         globPatterns: ["**/*.{html,js,css,woff2,png,svg,json}"],
         globIgnores: ["screenshots/**"],   // only used by the install dialog
         cleanupOutdatedCaches: true,
+        // Unknown addresses open the game, except the privacy page, which is its own page.
+        navigateFallbackDenylist: [new RegExp(`^${base}privacy`)],
       },
     }),
   ],
@@ -80,6 +91,13 @@ export default defineConfig({
     outDir: "../dist",
     emptyOutDir: true,
     target: "es2022",
+    // Pages: the game, and the privacy policy at /privacy/ (linked from Google Play and the menu).
+    rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL("src/index.html", import.meta.url)),
+        privacy: fileURLToPath(new URL("src/privacy/index.html", import.meta.url)),
+      },
+    },
   },
   test: {
     root: ".",

@@ -10,6 +10,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` built but switched off or partial
 
 | Version | Branch | Highlights | Notes |
 |---|---|---|---|
+| v0.7.1 | `release/v0.7.1` | Privacy policy page at `/privacy/`, linked from the ☰ menu | [v0.7.1](release-notes/v0.7.1.md) |
 | v0.7.0 | `release/v0.7.0` | Android app id `com.bundlspaces.knightzigg`; app version from `package.json`; versioned test checklist | [v0.7.0](release-notes/v0.7.0.md) |
 | v0.6.1 | `release/v0.6.1` | Web app moves to knight-zigg.bundl-spaces.com; share messages link to it | [v0.6.1](release-notes/v0.6.1.md) |
 | v0.6.0 | `release/v0.6.0` | Android app project: Capacitor, native back/share/status bar/splash, icons, CI APK | [v0.6.0](release-notes/v0.6.0.md) |
@@ -124,9 +125,11 @@ Native behavior (`src/native.js`; no-ops on the web)
 
 Release
 - [ ] Create the upload keystore (outside the repo) and back it up with its password in two places; Play App Signing holds the real app signing key, so a lost upload key can be reset, but it takes days
-- [ ] Build a signed AAB in Android Studio (Build → Generate Signed App Bundle or APK)
-- [ ] Play Console account ($25 one-time)
-- [ ] Privacy policy URL (host it on the subdomain, e.g. `knight-zigg.bundl-spaces.com/privacy`, so it survives the repo going private; see "Web address and hosting"), data safety form, content rating, store screenshots and description
+- [x] Build a signed AAB in Android Studio (Build → Generate Signed App Bundle or APK): v0.7.0, `com.bundlspaces.knightzigg`, versionCode 700
+- [~] Play Console account ($25 one-time): personal account "Bundl Spaces" created; identity verification pending, then the contact phone number. **Create app** stays greyed out until both are done
+- [x] Privacy policy at https://knight-zigg.bundl-spaces.com/privacy/ (`src/privacy/`, on the subdomain so it survives the repo going private), linked from the ☰ menu (v0.7.1)
+- [x] Contact email for the policy and the Play listing: bundlspaces.app@gmail.com, set as `contactEmail` in `app.config.js` (v0.7.1)
+- [ ] Data safety form, content rating, target audience, store screenshots and description
 - [ ] Closed test with 12+ testers for 14 days (required for new personal accounts)
 - [ ] Production release
 

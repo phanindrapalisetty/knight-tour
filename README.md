@@ -50,7 +50,7 @@ No Android Studio yet? Every CI run builds a debug APK: open the run in the repo
 
 | File | What it controls |
 |---|---|
-| `app.config.js` | App name, description, site address and brand colors. The page title, the PWA manifest, the screens and the share card all read from here. |
+| `app.config.js` | App name, description, site address, brand colors, and the developer name and contact email for the privacy policy. The page titles, the PWA manifest, the screens and the share card all read from here. |
 | `src/features.js` | Feature switches. Hints are built but currently switched off. |
 | `src/theme.js` | Board themes and their light and dark palettes. |
 | `capacitor.config.ts` | Android app id (`com.bundlspaces.knightzigg`, permanent once on Google Play), and native splash and system-bar settings. The app name comes from `app.config.js`. |
@@ -79,6 +79,7 @@ src/
   native.js         Android back button, share sheet, status bar and splash (apps only)
   theme.js          palettes and light/dark handling
   screens/          Home (with its ☰ menu), Play, Result and Share screens
+  privacy/          privacy policy page, served at /privacy/
 tests/              Vitest tests
 scripts/            release check, Android icon generator, test-run generator
 docs/testing/       versioned manual checklists, and one run file per release

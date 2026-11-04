@@ -492,6 +492,7 @@ html.menu-open { overflow: hidden; }
 .menu-row:focus-visible { outline-offset: -3px; }
 
 .drawer-foot { margin-top: auto; }
+.drawer-foot a { color: inherit; }
 
 .swatch {
   --sw-r: 7px;
