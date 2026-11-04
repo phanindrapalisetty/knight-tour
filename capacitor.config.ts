@@ -5,7 +5,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 import app from "./app.config.js";
 
 const config: CapacitorConfig = {
-  appId: "io.github.phanindrapalisetty.knightzigg",   // permanent once published; never change
+  appId: "com.bundlspaces.knightzigg",   // permanent once published on Google Play; never change
   appName: app.name,
   webDir: "dist",
   plugins: {

@@ -10,6 +10,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` built but switched off or partial
 
 | Version | Branch | Highlights | Notes |
 |---|---|---|---|
+| v0.7.0 | `release/v0.7.0` | Android app id `com.bundlspaces.knightzigg`; app version from `package.json`; versioned test checklist | [v0.7.0](release-notes/v0.7.0.md) |
 | v0.6.1 | `release/v0.6.1` | Web app moves to knight-zigg.bundl-spaces.com; share messages link to it | [v0.6.1](release-notes/v0.6.1.md) |
 | v0.6.0 | `release/v0.6.0` | Android app project: Capacitor, native back/share/status bar/splash, icons, CI APK | [v0.6.0](release-notes/v0.6.0.md) |
 | v0.5.0 | `release/v0.5.0` | Result and share for any finished game, not just full tours | [v0.5.0](release-notes/v0.5.0.md) |
@@ -57,8 +58,9 @@ Switch to the subdomain (v0.6.1; do the code and DNS steps together, or the site
 - [x] DNS (AWS Route 53, hosted zone `bundl-spaces.com`): record `knight-zigg`, type CNAME, value `phanindrapalisetty.github.io` (it overrides the zone's wildcard record for this one name)
 - [x] GitHub: verify `bundl-spaces.com` in account settings, with the TXT record GitHub provided added in Route 53
 - [x] Code: Pages build served from `/` instead of `/knight-tour/` (`BASE_PATH` support kept); `siteUrl` in `app.config.js`, also used as the link in share messages; README links updated (v0.6.1)
-- [ ] GitHub: Settings → Pages → Custom domain `knight-zigg.bundl-spaces.com`, right after the v0.6.1 deploy; tick **Enforce HTTPS** once the certificate is issued
-- [ ] Check: site, offline play and the update prompt work at the new address; the old address redirects
+- [x] GitHub: Settings → Pages → Custom domain `knight-zigg.bundl-spaces.com`, set right after the v0.6.1 deploy; certificate approved
+- [x] GitHub: **Enforce HTTPS** on; `http://` and the old address now end at `https://knight-zigg.bundl-spaces.com` (took ~9 minutes for GitHub's cache to catch up)
+- [x] Check: live at https://knight-zigg.bundl-spaces.com with a valid certificate, no errors, fonts and offline play work; the old address redirects (v0.6.1)
 Before making the repo private (after the app release)
 - [ ] Move hosting off GitHub Pages, which needs a paid plan for private repos. Options, all working with the Route 53 DNS:
   - AWS S3 + CloudFront: next to the domain (and likely how `bundl-spaces.com` already runs); practically $0 at this size; needs AWS credentials as a GitHub secret for the deploy
@@ -101,11 +103,16 @@ Before making the repo private (after the app release)
 
 Setup
 - [x] Install Capacitor 8 (`core`, `cli`, `android`) and generate `android/` (v0.6.0)
-- [x] `capacitor.config.ts` reading the name from `app.config.js`; app id `io.github.phanindrapalisetty.knightzigg` (permanent) (v0.6.0)
+- [x] `capacitor.config.ts` reading the name from `app.config.js`; app id `io.github.phanindrapalisetty.knightzigg` (v0.6.0), changed to `com.bundlspaces.knightzigg` before the first Play upload, after which it can never change (v0.7.0)
+- [x] Android versionName and versionCode taken from `package.json` (0.7.0 → 700), so every release uploads a higher versionCode (v0.7.0)
 - [x] Service worker skipped inside the native app (v0.4.0)
 - [x] CI builds a debug APK on every push and attaches it to the run (v0.6.0)
-- [ ] Install Android Studio (brings the Android SDK and Java 21) to build and run locally
-- [ ] Try the debug APK on a real Android phone: icon, splash, back button, share, status bar in light and dark
+- [x] Install Android Studio (brings the Android SDK) to build and run locally
+- [x] Gradle builds always run on Java 21 (`android/gradle/gradle-daemon-jvm.properties`): Android Studio's bundled Java 25 is too new for Gradle 8.14 (v0.7.0)
+- [x] Try the debug APK on a real Android phone: it installs and works (first look)
+- [x] Versioned manual checklist (`docs/testing/android-checklist.md`) and a run file per release (`npm run checklist -- android vX.Y.Z`)
+- [ ] Go through the full checklist for v0.7.0 on the phone and record it in `docs/testing/runs/v0.7.0-android.md`
+- [ ] Run the app from Android Studio on the phone (USB debugging) or an emulator
 
 Native behavior (`src/native.js`; no-ops on the web)
 - [x] Android back button follows in-app navigation, closes the menu, and exits from Home (`@capacitor/app`) (v0.6.0)
@@ -116,8 +123,8 @@ Native behavior (`src/native.js`; no-ops on the web)
 - [ ] Haptics on moves and on finishing (`@capacitor/haptics`), optional
 
 Release
-- [ ] Create a signing keystore and back it up (losing it means no more updates)
-- [ ] Build a signed AAB in Android Studio
+- [ ] Create the upload keystore (outside the repo) and back it up with its password in two places; Play App Signing holds the real app signing key, so a lost upload key can be reset, but it takes days
+- [ ] Build a signed AAB in Android Studio (Build → Generate Signed App Bundle or APK)
 - [ ] Play Console account ($25 one-time)
 - [ ] Privacy policy URL (host it on the subdomain, e.g. `knight-zigg.bundl-spaces.com/privacy`, so it survives the repo going private; see "Web address and hosting"), data safety form, content rating, store screenshots and description
 - [ ] Closed test with 12+ testers for 14 days (required for new personal accounts)

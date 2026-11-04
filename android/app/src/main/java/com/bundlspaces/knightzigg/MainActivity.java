@@ -1,4 +1,4 @@
-package io.github.phanindrapalisetty.knightzigg;
+package com.bundlspaces.knightzigg;
 
 import com.getcapacitor.BridgeActivity;
 
