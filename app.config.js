@@ -11,4 +11,5 @@ export default {
   tourModeName: "Knight's Tour",
   themeColor: "#F2F4EE",      // browser/status bar before the app's own theme loads (Tournament ground)
   backgroundColor: "#F2F4EE", // splash screen while the installed app starts
+  backgroundColorDark: "#0F1511", // the same in dark mode (Android app splash; Tournament dark ground)
 };

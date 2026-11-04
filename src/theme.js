@@ -59,4 +59,5 @@ export function applyTheme(id, appearance) {
   root.style.colorScheme = mode;
   root.dataset.mode = mode;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", palette.ground);
+  return mode;
 }

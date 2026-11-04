@@ -178,3 +178,8 @@ node_modules/
 .vite/
 
 .claude/
+
+# Android signing keys and their passwords: never commit (a leaked key cannot be revoked)
+*.jks
+*.keystore
+keystore.properties

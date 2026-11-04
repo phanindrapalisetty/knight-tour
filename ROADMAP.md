@@ -10,6 +10,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` built but switched off or partial
 
 | Version | Branch | Highlights | Notes |
 |---|---|---|---|
+| v0.6.0 | `release/v0.6.0` | Android app project: Capacitor, native back/share/status bar/splash, icons, CI APK | [v0.6.0](release-notes/v0.6.0.md) |
 | v0.5.0 | `release/v0.5.0` | Result and share for any finished game, not just full tours | [v0.5.0](release-notes/v0.5.0.md) |
 | v0.4.1 | `release/v0.4.1` | Home section heading reads "Knight's Tour" | [v0.4.1](release-notes/v0.4.1.md) |
 | v0.4.0 | `release/v0.4.0` | PWA: offline play, update prompt, install screenshots | [v0.4.0](release-notes/v0.4.0.md) |
@@ -41,7 +42,8 @@ Release checks (on `release/v*` branches and `v*` tags)
 CD
 - [x] On a `v*` tag, create a GitHub Release using `release-notes/vX.Y.Z.md` as its description (`.github/workflows/release.yml`)
 - [x] On a `v*` tag, deploy the web build to GitHub Pages (built with `BASE_PATH=/knight-tour/`)
-- [ ] Android build in CI (signed AAB as a release asset), once Phase 3 is in place
+- [x] Android debug build in CI, APK attached to each run (v0.6.0)
+- [ ] Signed release AAB in CI as a release asset (needs the signing key as a GitHub secret)
 - [ ] iOS build in CI (TestFlight upload, needs a macOS runner), once Phase 5 is in place
 
 ## Phase 1: Client-only game
@@ -76,17 +78,20 @@ CD
 ## Phase 3: Android app
 
 Setup
-- [ ] Install Capacitor (`@capacitor/core`, `cli`, `android`); `npx cap add android`
-- [ ] `capacitor.config.ts` reading the name from `app.config.js`; choose the app id (e.g. `com.<you>.knightstour`; permanent once published)
-- [ ] Turn off the service worker inside the native app (Capacitor already bundles the files)
+- [x] Install Capacitor 8 (`core`, `cli`, `android`) and generate `android/` (v0.6.0)
+- [x] `capacitor.config.ts` reading the name from `app.config.js`; app id `io.github.phanindrapalisetty.knightzigg` (permanent) (v0.6.0)
+- [x] Service worker skipped inside the native app (v0.4.0)
+- [x] CI builds a debug APK on every push and attaches it to the run (v0.6.0)
+- [ ] Install Android Studio (brings the Android SDK and Java 21) to build and run locally
+- [ ] Try the debug APK on a real Android phone: icon, splash, back button, share, status bar in light and dark
 
-Native behavior
-- [ ] Android back button follows in-app navigation (`@capacitor/app` → `history.back()`)
-- [ ] Share image through the native share sheet (`@capacitor/share` + `@capacitor/filesystem`)
-- [ ] Status bar and splash screen colors follow the theme (`@capacitor/status-bar`, `@capacitor/splash-screen`)
-- [ ] No flash of the wrong light/dark mode while saved settings load
+Native behavior (`src/native.js`; no-ops on the web)
+- [x] Android back button follows in-app navigation, closes the menu, and exits from Home (`@capacitor/app`) (v0.6.0)
+- [x] Share image and text through the native share sheet (`@capacitor/share` + `@capacitor/filesystem`) (v0.6.0)
+- [x] Status bar icons follow light/dark (Capacitor 8's built-in `SystemBars`, so no `@capacitor/status-bar`); edge to edge with safe-area padding (v0.6.0)
+- [x] No flash of the wrong light/dark mode: the splash stays up until the saved theme is drawn (`@capacitor/splash-screen`) (v0.6.0)
+- [x] Adaptive and legacy launcher icons and splash images, generated from `public/icons/icon.svg` by `scripts/android-icons.mjs` (v0.6.0)
 - [ ] Haptics on moves and on finishing (`@capacitor/haptics`), optional
-- [ ] Generate adaptive icons and splash images (`@capacitor/assets`)
 
 Release
 - [ ] Create a signing keystore and back it up (losing it means no more updates)

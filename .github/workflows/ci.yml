@@ -19,3 +19,30 @@ jobs:
       - run: npm run build
       - run: node scripts/check-release.mjs
 
+  # Builds the Android app (debug, unsigned for release) to prove the native project compiles.
+  # The APK is attached to the run: download it from the run's Summary page and install it on
+  # a phone to try the app without Android Studio.
+  android:
+    runs-on: ubuntu-latest                   # comes with the Android SDK preinstalled
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: package.json
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"                 # what Capacitor 8's Android project requires
+          cache: gradle
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android            # copies dist/ into the Android project
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+

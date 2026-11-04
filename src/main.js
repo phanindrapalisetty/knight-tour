@@ -10,7 +10,7 @@ import { defaultSettings } from "./settings.js";
 import { applyTheme, onSystemModeChange } from "./theme.js";
 import { formatTime } from "./format.js";
 import { FEATURES } from "./features.js";
-import { Capacitor } from "@capacitor/core";
+import { isNative, onBackButton, syncSystemBars, hideSplash, shareImageNative, shareTextNative } from "./native.js";
 import { setupServiceWorker } from "./pwa.js";
 import { loadAll, saveSession, saveSettings, saveStats, saveStreak } from "./storage.js";
 import { renderHome } from "./screens/home.js";
@@ -180,26 +180,34 @@ const actions = {
   },
   setTheme({ theme }) {
     updateSettings({ theme });
-    applyTheme(theme, state.settings.appearance);
+    applySettingsTheme();
     render();
   },
   setAppearance({ appearance }) {
     updateSettings({ appearance });
-    applyTheme(state.settings.theme, appearance);
+    applySettingsTheme();
     render();
   },
   async copyText(_, button) {
+    const { text } = shareData(state);
     try {
-      await navigator.clipboard.writeText(shareData(state).text);
+      await navigator.clipboard.writeText(text);
       button.querySelector("span").textContent = "Copied";
     } catch (err) {
-      console.error("Copy failed", err);
+      // Some Android WebViews block the clipboard; the share sheet has "Copy" too.
+      if (isNative) shareTextNative(text).catch(e => console.error("Share failed", e));
+      else console.error("Copy failed", err);
     }
   },
   async shareImage() {
     const data = shareData(state);
     const blob = await drawShareCard(data);
     const file = new File([blob], `${appSlug}.png`, { type: "image/png" });
+    if (isNative) {
+      // Dismissing the share sheet rejects too; nothing to report then.
+      await shareImageNative(blob, file.name, data.text).catch(err => console.warn("Share closed or failed", err));
+      return;
+    }
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], text: data.text });
@@ -281,7 +289,15 @@ document.addEventListener("visibilitychange", () => {
 
 // --- Start ---------------------------------------------------------------------------------
 
-const applySettingsTheme = () => applyTheme(state.settings.theme, state.settings.appearance);
+// Colors the page, and in the apps the status bar icons, for the saved theme and appearance.
+const applySettingsTheme = () => syncSystemBars(applyTheme(state.settings.theme, state.settings.appearance));
+
+// Android back button: step back through screens (closing the menu first); exit from Home.
+onBackButton(() => {
+  if (currentScreen() === "home") return false;
+  goBack();
+  return true;
+});
 
 // With the "system" appearance, follow the device as it switches between light and dark.
 onSystemModeChange(() => {
@@ -300,8 +316,9 @@ try {
 }
 applySettingsTheme();
 render();
+hideSplash();   // apps only: the splash covered the first draw, so the saved theme never flashes
 
 // Offline support and update prompts on the web. The native apps bundle their files already.
-if (import.meta.env.PROD && "serviceWorker" in navigator && !Capacitor.isNativePlatform()) {
+if (import.meta.env.PROD && "serviceWorker" in navigator && !isNative) {
   setupServiceWorker({ beforeReload: () => saveSession(state.session) });
 }
