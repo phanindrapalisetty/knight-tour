@@ -10,6 +10,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` built but switched off or partial
 
 | Version | Branch | Highlights | Notes |
 |---|---|---|---|
+| v0.6.1 | `release/v0.6.1` | Web app moves to knight-zigg.bundl-spaces.com; share messages link to it | [v0.6.1](release-notes/v0.6.1.md) |
 | v0.6.0 | `release/v0.6.0` | Android app project: Capacitor, native back/share/status bar/splash, icons, CI APK | [v0.6.0](release-notes/v0.6.0.md) |
 | v0.5.0 | `release/v0.5.0` | Result and share for any finished game, not just full tours | [v0.5.0](release-notes/v0.5.0.md) |
 | v0.4.1 | `release/v0.4.1` | Home section heading reads "Knight's Tour" | [v0.4.1](release-notes/v0.4.1.md) |
@@ -41,10 +42,31 @@ Release checks (on `release/v*` branches and `v*` tags)
 
 CD
 - [x] On a `v*` tag, create a GitHub Release using `release-notes/vX.Y.Z.md` as its description (`.github/workflows/release.yml`)
-- [x] On a `v*` tag, deploy the web build to GitHub Pages (built with `BASE_PATH=/knight-tour/`)
+- [x] On a `v*` tag, deploy the web build to GitHub Pages (at the root of knight-zigg.bundl-spaces.com since v0.6.1; before that with `BASE_PATH=/knight-tour/`)
 - [x] Android debug build in CI, APK attached to each run (v0.6.0)
 - [ ] Signed release AAB in CI as a release asset (needs the signing key as a GitHub secret)
 - [ ] iOS build in CI (TestFlight upload, needs a macOS runner), once Phase 5 is in place
+
+### Web address and hosting
+
+Goal: serve the web app from **knight-zigg.bundl-spaces.com**, an address you own, so the hosting behind it can change (the repo goes private after the app release) without players noticing. Hosting stays free; the only cost is the domain you already have.
+
+Why before launch: saved progress belongs to the site's address. Moving from `phanindrapalisetty.github.io` to the subdomain starts web players fresh, so do it while there are few of them. The Android app keeps its own data and isn't affected. GitHub redirects the old address to the new one.
+
+Switch to the subdomain (v0.6.1; do the code and DNS steps together, or the site requests its files from the old `/knight-tour/` path and fails to load)
+- [x] DNS (AWS Route 53, hosted zone `bundl-spaces.com`): record `knight-zigg`, type CNAME, value `phanindrapalisetty.github.io` (it overrides the zone's wildcard record for this one name)
+- [x] GitHub: verify `bundl-spaces.com` in account settings, with the TXT record GitHub provided added in Route 53
+- [x] Code: Pages build served from `/` instead of `/knight-tour/` (`BASE_PATH` support kept); `siteUrl` in `app.config.js`, also used as the link in share messages; README links updated (v0.6.1)
+- [ ] GitHub: Settings → Pages → Custom domain `knight-zigg.bundl-spaces.com`, right after the v0.6.1 deploy; tick **Enforce HTTPS** once the certificate is issued
+- [ ] Check: site, offline play and the update prompt work at the new address; the old address redirects
+Before making the repo private (after the app release)
+- [ ] Move hosting off GitHub Pages, which needs a paid plan for private repos. Options, all working with the Route 53 DNS:
+  - AWS S3 + CloudFront: next to the domain (and likely how `bundl-spaces.com` already runs); practically $0 at this size; needs AWS credentials as a GitHub secret for the deploy
+  - Netlify or Cloudflare Pages: free tiers that work with private repos; least setup
+  - A small public repo holding only the built site, still on GitHub Pages
+- [ ] Point the `knight-zigg` record at the new host; the address and players' progress stay the same
+- [ ] Accept or pay for what changes on GitHub Free: the `main` ruleset stops being enforced, and Actions gets about 2,000 Linux minutes a month and 500 MB of artifact storage (a release uses roughly 15–20 minutes)
+- [ ] Make the repository private
 
 ## Phase 1: Client-only game
 
@@ -97,7 +119,7 @@ Release
 - [ ] Create a signing keystore and back it up (losing it means no more updates)
 - [ ] Build a signed AAB in Android Studio
 - [ ] Play Console account ($25 one-time)
-- [ ] Privacy policy URL, data safety form, content rating, store screenshots and description
+- [ ] Privacy policy URL (host it on the subdomain, e.g. `knight-zigg.bundl-spaces.com/privacy`, so it survives the repo going private; see "Web address and hosting"), data safety form, content rating, store screenshots and description
 - [ ] Closed test with 12+ testers for 14 days (required for new personal accounts)
 - [ ] Production release
 
@@ -106,7 +128,7 @@ Release
 - [x] Manifest generated from `app.config.js`: name, description, colors, standalone display
 - [x] Icons: 192 and 512 PNG, maskable 512, SVG, Apple touch icon
 - [x] Theme color, viewport and safe areas for notched phones
-- [x] Deploy over HTTPS to GitHub Pages on each `v*` tag: https://phanindrapalisetty.github.io/knight-tour/ (v0.3.0)
+- [x] Deploy over HTTPS to GitHub Pages on each `v*` tag: https://phanindrapalisetty.github.io/knight-tour/ (v0.3.0); moving to knight-zigg.bundl-spaces.com, see "Web address and hosting"
 - [x] Offline play: `vite-plugin-pwa` (Workbox) precaches the whole build, fonts included; replaces the placeholder `public/sw.js` (v0.4.0)
 - [x] Update flow: "A new version is available" prompt; Reload saves the game, then switches to the new version (v0.4.0)
 - [x] Manifest `id` and install screenshots for the richer install dialog (v0.4.0)

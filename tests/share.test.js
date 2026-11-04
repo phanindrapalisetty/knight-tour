@@ -45,6 +45,12 @@ describe("share data", () => {
     expect(d.text.startsWith(app.name)).toBe(true);
   });
 
+  it("ends the message with a link to the game", () => {
+    const d = shareData(stateFor(stuckGame()), DAY);
+    expect(d.text.split("\n").at(-1)).toBe(app.siteUrl);
+    expect(app.siteUrl).toMatch(/^https:\/\//);
+  });
+
   it("describes a full tour as completed", () => {
     const d = shareData(stateFor(wonGame()), DAY);
     expect(d.won).toBe(true);

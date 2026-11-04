@@ -6,6 +6,7 @@ export default {
   name,
   shortName: name,            // shown under the home-screen icon; keep it short (about 12 characters)
   description: "Move a knight to every square of the board exactly once.",
+  siteUrl: "https://knight-zigg.bundl-spaces.com",   // where the web app lives; included in share messages
   // The classic puzzle's name, used as the mode title on Home, Play and Result. Separate from
   // `name` so renaming the app doesn't rename the puzzle (a Daily puzzle mode will sit beside it).
   tourModeName: "Knight's Tour",

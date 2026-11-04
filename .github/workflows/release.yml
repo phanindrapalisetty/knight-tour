@@ -38,9 +38,9 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version-file: package.json, cache: npm }
       - run: npm ci
+      # Served at the root of the custom domain (knight-zigg.bundl-spaces.com), so no BASE_PATH.
+      # Without a custom domain, Pages serves under /<repo>/: build with BASE_PATH: /knight-tour/
       - run: npm run build
-        env:
-          BASE_PATH: /knight-tour/
       - uses: actions/upload-pages-artifact@v4
         with: { path: dist }
       - id: deployment

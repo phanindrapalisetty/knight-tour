@@ -39,7 +39,8 @@ export function shareData(state, date = new Date()) {
     date: day.replace(",", ""),
     text: `${app.name} · ${sizeName(game.size)}\n`
       + (won ? `Completed all ${total} squares in ${time}${hints}.` : `Visited ${visited} of ${total} squares in ${time}${hints}.`)
-      + ` ${streak} day streak.`,
+      + ` ${streak} day streak.`
+      + `\n${app.siteUrl}`,
   };
 }
 

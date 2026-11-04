@@ -2,8 +2,9 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import app from "./app.config.js";
 
-// Where the site is served from. "/" locally and in the native apps; GitHub Pages serves the
-// project at /<repo>/, so its workflow builds with BASE_PATH=/knight-tour/. Must start and end with "/".
+// Where the site is served from. "/" locally, in the native apps, and on the custom domain
+// (app.config.js siteUrl). Set BASE_PATH only when serving under a sub-path, e.g. /knight-tour/
+// on a GitHub Pages address without a custom domain. Must start and end with "/".
 const base = process.env.BASE_PATH ?? "/";
 
 function manifest() {
