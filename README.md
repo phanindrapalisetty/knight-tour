@@ -10,10 +10,13 @@ A puzzle game built on the classic **Knight's Tour** problem from chess. It runs
 
 Move a knight so that it visits every square of the board **exactly once**. Tap any square to place the knight, then follow the green dots. If you get stuck, undo a few moves or restart.
 
+Every day there's also a **daily puzzle**, the same for every player. Some squares show the move number the knight must land there on, and one rule of the day changes the board: blocked squares, a flagged finish, a closed tour, an odd-shaped board, or only the marked squares. Each puzzle has exactly one solution, and they get harder from Monday to Sunday.
+
 Finish a game each day to keep your 🔥 streak going.
 
 ## Features
 
+- Daily puzzle with numbered clues and a rule of the day, one solution each, easy on Monday and hard on Sunday
 - Board sizes from 5×5 to 8×8
 - Timed mode with a best time for each size
 - Day streak with a Monday–Sunday week view
@@ -52,11 +55,18 @@ No Android Studio yet? Every CI run builds a debug APK: open the run in the repo
 |---|---|
 | `app.config.js` | App name, description, site address, brand colors, and the developer name and contact email for the privacy policy. The page titles, the PWA manifest, the screens and the share card all read from here. |
 | `src/features.js` | Feature switches. Hints are built but currently switched off. |
+| `src/daily/schedule.js` | Daily puzzles: the launch date (Daily #1) and the weekday table of rule, board size and difficulty. |
 | `src/theme.js` | Board themes and their light and dark palettes. |
 | `capacitor.config.ts` | Android app id (`com.bundlspaces.knightzigg`, permanent once on Google Play), and native splash and system-bar settings. The app name comes from `app.config.js`. |
 | `package.json` | `version` is also the Android app's version: `android/app/build.gradle` reads it (0.7.0 → versionName `0.7.0`, versionCode `700`). |
 
-Renaming the app? Change `name` in `app.config.js`, then also `app_name` and `title_activity_main` in `android/app/src/main/res/values/strings.xml` (Capacitor writes those once, when the project is created). Changing the logo or background colors? Run `npm run android:icons` (see the instructions at the top of `scripts/android-icons.mjs`).
+Renaming the app? Change `name` in `app.config.js`, then also `app_name` and `title_activity_main` in `android/app/src/main/res/values/strings.xml` (Capacitor writes those once, when the project is created). Changing the logo or background colors? Run `npm run android:icons` (see the instructions at the top of `scripts/android-icons.mjs`). After visible UI changes, refresh the Google Play graphics with `npm run store:graphics` (same Playwright setup; see `scripts/store-graphics.mjs`).
+
+### Daily puzzles
+
+The puzzles are built ahead of time and shipped with the app in `src/daily/puzzles.json`, one per date, so they need no server and play offline. `npm run daily:puzzles` adds puzzles until the list covers 365 days from the launch date (`-- --days 730` for more). For each date it follows the weekday table in `src/daily/schedule.js`: it walks a random knight's path over the day's board, then hides clues one at a time, keeping a hide only while a solver still finds exactly one solution and the difficulty stays in the day's band. Commit the updated file.
+
+Dates already in the list never change: the script only appends, and a test rebuilds the first week to catch generator changes that would alter published puzzles. Release checks fail when fewer than 60 days of puzzles are left.
 
 ## Project structure
 
@@ -78,10 +88,13 @@ src/
   pwa.js            service worker registration and the update prompt (web only)
   native.js         Android back button, share sheet, status bar and splash (apps only)
   theme.js          palettes and light/dark handling
-  screens/          Home (with its ☰ menu), Play, Result and Share screens
+  dates.js          local calendar days and date arithmetic
+  daily/            daily puzzle: list and lookup, saved data, rules; solver and generator (script only)
+  screens/          Home (with its ☰ menu), Play, Result and Share screens; board drawing
   privacy/          privacy policy page, served at /privacy/
 tests/              Vitest tests
-scripts/            release check, Android icon generator, test-run generator
+scripts/            release check, daily puzzle list, Android icon generator, test-run generator, store graphics
+store/google-play/  Play Store feature graphic and phone screenshots (npm run store:graphics)
 docs/testing/       versioned manual checklists, and one run file per release
 ```
 

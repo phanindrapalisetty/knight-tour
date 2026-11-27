@@ -41,6 +41,11 @@ describe("theme", () => {
         for (const [fg, bg] of [["flameInk", "flame"], ["flame", "surface"], ["accent", "ground"]]) {
           expect(contrast(p[fg], p[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
         }
+        // A daily puzzle's stone (ink, ringed with ground) stands out on both square colours.
+        for (const square of ["light", "dark"]) {
+          const best = Math.max(contrast(p.ink, p[square]), contrast(p.ground, p[square]));
+          expect(best, `stone on ${square} squares`).toBeGreaterThanOrEqual(3);
+        }
       });
     }
   }

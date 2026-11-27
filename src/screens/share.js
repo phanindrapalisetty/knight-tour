@@ -1,7 +1,9 @@
-import { getScore, getTotal } from "../game.js";
+import { getScore, getTotal, OFF } from "../game.js";
 import { displayedStreak } from "../streak.js";
 import { formatTime, plural } from "../format.js";
 import { sizeName } from "./home.js";
+import { sessionFor } from "./mode.js";
+import { RULES } from "../daily/rules.js";
 import { FEATURES } from "../features.js";
 import * as icon from "../icons.js";
 import app from "../../app.config.js";
@@ -13,19 +15,47 @@ export const appSlug = app.name.toLowerCase().replace(/['’]/g, "").replace(/[^
 const CARD = { bg: "#18211A", ink: "#F2F4EE", muted: "#B9C4BA", rule: "#34433A", chip: "#2F5D3A", flame: "#FF9A3D", unvisited: "#2A352D" };
 const HEAT = ["#CFEBD5", "#9ED8AC", "#5FBF7C", "#1FA352"];   // first moves → last moves
 
-// Works for any finished game: a full tour, or one that got stuck part-way.
-export function shareData(state, date = new Date()) {
-  const { game, elapsed, hintsUsed } = state.session;
+// The first line of the message: the game and, for a daily puzzle, its number and rule.
+function headline(session, mode) {
+  if (mode !== "daily") return `${app.name} · ${sizeName(session.game.size)}`;
+  const { puzzle } = session;
+  return `${app.name} · Daily #${puzzle.n} · ${RULES[puzzle.rule].name}`;
+}
+
+function outcome(session, mode, { won, visited, total, time, hints }) {
+  if (mode === "daily") {
+    return won
+      ? `Solved in ${time}${session.undos ? ` with ${plural(session.undos, "undo")}` : " without an undo"}.`
+      : session.revealed
+        ? `Showed the solution after ${visited} of ${total} squares.`
+        : `Reached ${visited} of ${total} squares in ${time}.`;
+  }
+  return won ? `Completed all ${total} squares in ${time}${hints}.` : `Visited ${visited} of ${total} squares in ${time}${hints}.`;
+}
+
+// A daily puzzle's card shows the day it was played, not the day it's shared.
+const playedOn = (session, mode, date) => {
+  if (mode !== "daily") return date;
+  const [y, m, d] = session.date.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+// Works for any finished game: a full tour, or one that got stuck part-way. The message never
+// gives away a daily puzzle's solution, only how far the player got.
+export function shareData(state, date = new Date(), mode = "tour") {
+  const session = sessionFor(state, mode);
+  const { game, elapsed, hintsUsed } = session;
   const total = getTotal(game);
   const visited = getScore(game);
   const won = visited === total;
-  // Visited squares shade from first move to last; squares never reached stay dark.
+  // Visited squares shade from first move to last; squares never reached stay dark, and squares
+  // that aren't part of a daily puzzle's board don't show.
   const heat = game.board.flat().map(order =>
-    order === -1 ? CARD.unvisited : HEAT[Math.min(3, Math.floor(order / visited * 4))]);
+    order === OFF ? CARD.bg : order === -1 ? CARD.unvisited : HEAT[Math.min(3, Math.floor(order / visited * 4))]);
   const streak = displayedStreak(state.streak);
   const time = formatTime(elapsed);
-  const hints = FEATURES.hints ? ` with ${plural(hintsUsed, "hint")}` : "";
-  const day = date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const hints = FEATURES.hints && mode !== "daily" ? ` with ${plural(hintsUsed, "hint")}` : "";
+  const day = playedOn(session, mode, date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   return {
     size: game.size,
     won,
@@ -34,11 +64,12 @@ export function shareData(state, date = new Date()) {
     heat,
     time,
     hints: hintsUsed,
+    showHints: FEATURES.hints && mode !== "daily",
     streak,
-    chip: sizeName(game.size),
+    chip: mode === "daily" ? `Daily #${session.puzzle.n}` : sizeName(game.size),
     date: day.replace(",", ""),
-    text: `${app.name} · ${sizeName(game.size)}\n`
-      + (won ? `Completed all ${total} squares in ${time}${hints}.` : `Visited ${visited} of ${total} squares in ${time}${hints}.`)
+    text: `${headline(session, mode)}\n`
+      + outcome(session, mode, { won, visited, total, time, hints })
       + ` ${streak} day streak.`
       + `\n${app.siteUrl}`,
   };
@@ -49,13 +80,13 @@ function cardStats(d) {
   return [
     [`${d.visited}/${d.total}`, "squares", CARD.ink],
     [d.time, "time", CARD.ink],
-    FEATURES.hints && [String(d.hints), d.hints === 1 ? "hint" : "hints", CARD.ink],
+    d.showHints && [String(d.hints), d.hints === 1 ? "hint" : "hints", CARD.ink],
     [String(d.streak), "day streak", CARD.flame],
   ].filter(Boolean);
 }
 
-export function renderShare(state) {
-  const d = shareData(state);
+export function renderShare(state, mode = "tour") {
+  const d = shareData(state, new Date(), mode);
   const cells = d.heat.map(bg => `<span style="background:${bg}"></span>`).join("");
   return `
     <div class="screen share">

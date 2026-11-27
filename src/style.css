@@ -260,9 +260,43 @@ p {
   border-radius: 10px;
   overflow: hidden;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  opacity: 0.6;
+  grid-template-columns: repeat(var(--n, 7), 1fr);
 }
+
+.mini-board > span { position: relative; }
+.mini-gap { background: transparent; }
+.mini-dim { opacity: 0.25; }
+.mini-stone::after,
+.mini-clue::after,
+.mini-start::after {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+}
+.mini-stone::after { background: var(--ink); box-shadow: 0 0 0 1px var(--ground); }
+.mini-clue::after { background: var(--accent); }
+.mini-start { background: var(--accent); }
+
+.daily-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.pips > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--flame);
+}
+
+.pips > .pip-on { background: var(--flame); }
 
 .daily-text {
   display: flex;
@@ -709,6 +743,52 @@ button.cell:disabled { cursor: default; }
   .bar div { transition: none; }
 }
 
+/* Daily puzzle squares: clue numbers, move numbers, and squares that aren't played. Sizes follow
+   the square, so numbers fit from 5×5 to 8×8. Colours are pairs the theme tests check. */
+.clue,
+.num {
+  min-width: 58%;
+  padding: 0 0.3em;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: calc(var(--board) / var(--n) * 0.3);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.clue { background: var(--accent); color: var(--accent-ink); }
+.clue-end::before { content: "⚑ "; }
+.clue-next { box-shadow: 0 0 0 3px var(--move); }
+.num { background: var(--surface); color: var(--muted); font-weight: 600; }
+
+.stone {
+  width: 54%;
+  height: 54%;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--ground);
+}
+
+.cell-gap { background: transparent; }
+.cell-dim { opacity: 0.25; }
+.cell-start { box-shadow: inset 0 0 0 3px var(--move); }
+
+.rule-reminder {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.rule-reminder b { color: var(--ink); }
+
+.legend-badge {
+  --board: 40px;
+  --n: 1;
+  min-width: 0;
+  font-size: 10px;
+  padding: 0 5px;
+}
+
 .legend {
   display: flex;
   gap: 14px;
@@ -754,6 +834,14 @@ button.cell:disabled { cursor: default; }
 }
 
 .banner-stuck .btn { flex-shrink: 0; }
+
+.banner-confirm { flex-wrap: wrap; }
+
+.banner-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
 
 .banner-won {
   background: var(--accent);

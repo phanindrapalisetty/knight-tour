@@ -56,6 +56,24 @@ npm run checklist -- android v0.6.1     # writes docs/testing/runs/v0.6.1-androi
 | PLAY-05 | Complete a full tour (5×5 is quickest) | Result shows "Tour complete" | v0.6.0 | |
 | PLAY-06 | Finish any game | Today is marked in the streak's week view on Home | v0.6.0 | |
 
+## Daily puzzle
+
+| ID | Check | Expected | Since | Removed in |
+|---|---|---|---|---|
+| DAILY-01 | Open the app | Home's daily card shows today's puzzle: its number, rule, difficulty pips, size and a small board; the button reads **Play** | v0.8.0 | |
+| DAILY-02 | Play the daily puzzle | The knight starts on square 1 and the clock runs; clue numbers sit on their squares; the line under the progress bar names the rule | v0.8.0 | |
+| DAILY-03 | Try to move onto a clue out of order | No green dot on it; only the next move's clue square, when it's a knight's move away, can be tapped | v0.8.0 | |
+| DAILY-04 | Undo back to the start, then Restart | Undo stops at square 1 (the button greys out); Restart returns to square 1, and the clock keeps running | v0.8.0 | |
+| DAILY-05 | Solve a puzzle | "Solved", time and undos; Home's card then shows **Solved · See result** and the time; the 🔥 streak counts the day | v0.8.0 | |
+| DAILY-06 | Mid-puzzle, tap **Solution**, then Cancel; tap it again and **Show** | Cancel returns to the puzzle unchanged. Show opens the result with the solution numbered move by move; **Show my board** switches back; back goes to Home | v0.8.0 | |
+| DAILY-13 | Get stuck, See result → **Show solution** → Show | Same as DAILY-06; afterwards Home's card reads **See the solution**, and the puzzle can't be played on that day | v0.8.0 | |
+| DAILY-07 | Share a daily result | The card's chip reads "Daily #N" and the date is the day it was played; the text names the puzzle and its rule, without the solution | v0.8.0 | |
+| DAILY-08 | Look at each rule over a week (Mon–Sun) | Blocked squares show stones; odd shapes leave gaps; marked-only fades the unmarked squares; start-and-finish flags the last square; closed tours ring the start square | v0.8.0 | |
+| DAILY-09 | Mid-puzzle, swipe the app away and reopen | The puzzle resumes with its moves, time and undos | v0.8.0 | |
+| DAILY-10 | Leave a puzzle unfinished overnight, then open the app the next day | Home shows the new day's puzzle; yesterday's isn't resumed | v0.8.0 | |
+| DAILY-11 | In airplane mode, open the app and play the daily puzzle | It loads and plays offline | v0.8.0 | |
+| DAILY-12 | Back on the daily Play screen, then on its Result screen | Play goes to Home; Result goes back to Play | v0.8.0 | |
+
 ## Sharing
 
 | ID | Check | Expected | Since | Removed in |

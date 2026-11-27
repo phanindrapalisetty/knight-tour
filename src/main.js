@@ -2,7 +2,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/figtree";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
-import { start, move, undo, getHint, getScore, getStatus, isLegalMove } from "./game.js";
+import { start, startPuzzle, move, undo, getHint, getScore, getTotal, getStatus, isLegalMove } from "./game.js";
 import { newSession, MAX_HINTS } from "./session.js";
 import { recordPlay, emptyStreak } from "./streak.js";
 import { recordGame, emptyStats } from "./stats.js";
@@ -12,7 +12,11 @@ import { formatTime } from "./format.js";
 import { FEATURES } from "./features.js";
 import { isNative, onBackButton, syncSystemBars, hideSplash, shareImageNative, shareTextNative } from "./native.js";
 import { setupServiceWorker } from "./pwa.js";
-import { loadAll, saveSession, saveSettings, saveStats, saveStreak } from "./storage.js";
+import { loadAll, saveSession, saveSettings, saveStats, saveStreak, saveDaily } from "./storage.js";
+import { loadPuzzles, puzzleFor, rulesOf } from "./daily/puzzles.js";
+import { emptyDaily, openDaily, withCurrent, recordDailyResult } from "./daily/state.js";
+import { toDateKey } from "./dates.js";
+import { sessionFor } from "./screens/mode.js";
 import { renderHome } from "./screens/home.js";
 import { renderPlay } from "./screens/play.js";
 import { renderResult } from "./screens/result.js";
@@ -23,8 +27,14 @@ const state = {
   stats: emptyStats(),
   session: newSession(),
   settings: defaultSettings(),
+  daily: emptyDaily(),     // the daily puzzle's saved data: today's game and past results
+  dailySession: null,      // today's daily game, once the puzzle list has loaded
+  dailyRepeat: false,      // the list has run out, so an earlier puzzle is being replayed
 };
-let hint = null;   // suggested square; not saved, it disappears on the next change
+let puzzles = null;        // the daily puzzle list, loaded after startup
+let hint = null;           // suggested square; not saved, it disappears on the next change
+let showSolution = false;  // the daily result screen shows the solution (once it's revealed)
+let confirmReveal = false; // the "Show the solution?" question is open
 
 const root = document.getElementById("app");
 
@@ -36,21 +46,46 @@ function persist(promise) {
 // Screens live in the URL hash so the browser (and later the Android) back button works.
 // history.state.depth counts in-app steps, so "back" never leaves the app.
 
+// The Knight's Tour plays on play/result/share; the daily puzzle on daily, daily/result and
+// daily/share. Each screen's "mode" says which game it shows (see screens/mode.js).
 const SCREENS = {
   home: () => renderHome(state),
   menu: () => renderHome(state, { menuOpen: true }),   // Home with the menu panel over it
-  play: () => renderPlay(state, hint),
-  result: () => renderResult(state),
-  share: () => renderShare(state),
+  play: () => renderPlay(state, hint, "tour"),
+  result: () => renderResult(state, "tour"),
+  share: () => renderShare(state, "tour"),
+  daily: () => renderPlay(state, null, "daily", { confirmReveal }),
+  "daily/result": () => renderResult(state, "daily", { showSolution, confirmReveal }),
+  "daily/share": () => renderShare(state, "daily"),
 };
+
+const modeOf = screen => (screen.startsWith("daily") ? "daily" : "tour");
+const screenFor = (mode, step) => (mode === "daily" ? (step === "play" ? "daily" : `daily/${step}`) : step);
 
 function currentScreen() {
   const name = location.hash.replace(/^#\/?/, "") || "home";
   if (!(name in SCREENS)) return "home";
-  // Result and share only make sense once the game is over: a full tour, or stuck part-way.
-  const over = ["won", "stuck"].includes(getStatus(state.session.game));
-  if ((name === "result" || name === "share") && !over) return "home";
+  const session = sessionFor(state, modeOf(name));
+  if (!session) return "home";   // the daily puzzle list hasn't loaded yet
+  // Once a daily puzzle's solution is shown, it can't be played on: its result takes over.
+  if (name === "daily" && session.revealed) return "daily/result";
+  // Result and share only make sense once the game is over: a full tour, stuck part-way, or a
+  // daily puzzle whose solution was shown.
+  const over = ["won", "stuck"].includes(getStatus(session.game)) || session.revealed;
+  if (/result|share/.test(name) && !over) return "home";
   return name;
+}
+
+const currentMode = () => modeOf(currentScreen());
+
+// Today's daily game, from the puzzle list and the save. A puzzle started before midnight stays
+// while it's on screen, so it can be finished; anywhere else a new day brings the new puzzle.
+function openToday() {
+  const today = toDateKey();
+  if (!puzzles || state.dailySession?.date === today) return;
+  const { puzzle, repeat } = puzzleFor(puzzles, today);
+  state.dailySession = openDaily(state.daily, puzzle, today);
+  state.dailyRepeat = repeat;
 }
 
 let lastScreen = null;
@@ -60,6 +95,12 @@ const controlKey = el => el && [el.dataset.action, el.dataset.theme, el.dataset.
 
 function render({ resetScroll = false } = {}) {
   const screen = currentScreen();
+  if (modeOf(screen) !== "daily") openToday();
+  if (screen !== lastScreen) {
+    // Arriving on a revealed puzzle's result shows the solution first.
+    showSolution = screen === "daily/result" && state.dailySession?.revealed === true;
+    confirmReveal = false;
+  }
   const focused = controlKey(document.activeElement?.closest("[data-action]"));
   const menuToggled = (lastScreen === "home" && screen === "menu") || (lastScreen === "menu" && screen === "home");
 
@@ -97,24 +138,45 @@ window.addEventListener("popstate", () => render({ resetScroll: true }));
 
 // --- Game actions --------------------------------------------------------------------------
 
-function updateSession(changes) {
-  state.session = { ...state.session, ...changes };
-  hint = null;
-  persist(saveSession(state.session));
+// Saves the game in progress for a mode, without changing it.
+function saveGame(mode) {
+  if (mode === "daily") {
+    state.daily = withCurrent(state.daily, state.dailySession);
+    persist(saveDaily(state.daily));
+  } else {
+    persist(saveSession(state.session));
+  }
 }
 
-function finishGame(status) {
-  const { session, settings } = state;
+function updateSession(changes, mode = currentMode()) {
+  if (mode === "daily") state.dailySession = { ...state.dailySession, ...changes };
+  else state.session = { ...state.session, ...changes };
+  hint = null;
+  saveGame(mode);
+}
+
+function finishGame(status, mode) {
+  const session = sessionFor(state, mode);
+  const { game, elapsed, undos, counted } = session;
+  const won = status === "won";
   state.streak = recordPlay(state.streak);
-  state.stats = recordGame(state.stats, {
-    size: session.game.size,
-    score: getScore(session.game),
-    won: status === "won",
-    time: settings.timed ? session.elapsed : null,
-    alreadyCounted: session.counted,
-  });
-  state.session = { ...session, counted: true };
-  persist(Promise.all([saveStreak(state.streak), saveStats(state.stats), saveSession(state.session)]));
+  if (mode === "daily") {
+    const { date, puzzle } = session;
+    const result = { date, n: puzzle.n, rule: puzzle.rule, score: getScore(game), total: getTotal(game), won, time: elapsed, undos };
+    if (status === "revealed") result.revealed = true;
+    state.daily = recordDailyResult(state.daily, result, counted);
+  } else {
+    state.stats = recordGame(state.stats, {
+      size: game.size,
+      score: getScore(game),
+      won,
+      time: state.settings.timed ? elapsed : null,
+      alreadyCounted: counted,
+    });
+    persist(saveStats(state.stats));
+  }
+  updateSession({ counted: true }, mode);
+  persist(saveStreak(state.streak));
 }
 
 function updateSettings(changes) {
@@ -129,27 +191,60 @@ const actions = {
     if (!resumable) updateSession(newSession(state.settings.size));
     navigate("play");
   },
+  playDaily() {
+    const session = state.dailySession;
+    if (!session) return;
+    navigate(getStatus(session.game) === "won" || session.revealed ? "daily/result" : "daily");
+  },
+  askReveal() {
+    confirmReveal = true;
+    render();
+    root.querySelector('[data-action="cancelReveal"]')?.focus();
+  },
+  cancelReveal() {
+    confirmReveal = false;
+    render();
+  },
+  // Shows the daily puzzle's solution, which ends the day's puzzle: it's recorded as played
+  // (and counts for the streak, like getting stuck), never as solved.
+  revealSolution() {
+    const session = state.dailySession;
+    if (!session || session.revealed || getStatus(session.game) === "won") return;
+    finishGame("revealed", "daily");
+    updateSession({ revealed: true }, "daily");
+    // Replace the play screen in history, so back goes home rather than to a locked board.
+    history.replaceState(history.state, "", "#/daily/result");
+    showSolution = true;
+    render({ resetScroll: true });
+  },
   tap({ x, y }) {
     [x, y] = [Number(x), Number(y)];
-    const { game } = state.session;
+    const mode = currentMode();
+    if (mode === "daily" && state.dailySession.revealed) return;
+    confirmReveal = false;
+    const { game } = sessionFor(state, mode);
     if (!game.knight) {
-      updateSession({ game: start(x, y, game.size) });
+      updateSession({ game: start(x, y, game.size) }, mode);
     } else if (isLegalMove(game, x, y)) {
-      updateSession({ game: move(game, x, y) });
+      updateSession({ game: move(game, x, y) }, mode);
     } else {
       return;
     }
-    const status = getStatus(state.session.game);
-    if (status === "won" || status === "stuck") finishGame(status);
+    const status = getStatus(sessionFor(state, mode).game);
+    if (status === "won" || status === "stuck") finishGame(status, mode);
     render();
   },
   undo() {
-    const { game, undos } = state.session;
-    if (!game.knight) return;
-    updateSession({ game: undo(game), undos: undos + 1 });
+    const mode = currentMode();
+    const { game, undos } = sessionFor(state, mode);
+    // A daily puzzle's knight starts on clue 1, so there's nothing to undo before move 2.
+    if (!game.knight || (mode === "daily" && (game.moves.length <= 1 || state.dailySession.revealed))) return;
+    confirmReveal = false;
+    updateSession({ game: undo(game), undos: undos + 1 }, mode);
     render();
   },
   hint() {
+    if (currentMode() === "daily") return;
     const { game, hintsUsed } = state.session;
     if (!FEATURES.hints || getStatus(game) !== "playing" || hintsUsed >= MAX_HINTS) return;
     const suggestion = getHint(game);
@@ -158,11 +253,25 @@ const actions = {
     render();
   },
   restart() {
-    updateSession(newSession(state.session.game.size));
+    const mode = currentMode();
+    if (mode === "daily" && state.dailySession.revealed) return;
+    confirmReveal = false;
+    if (mode === "daily") {
+      // Back to clue 1. The clock and undo count carry on, so a daily time stays fair.
+      const { puzzle } = state.dailySession;
+      updateSession({ game: startPuzzle(puzzle.size, rulesOf(puzzle)) }, mode);
+    } else {
+      updateSession(newSession(state.session.game.size), mode);
+    }
     render();
   },
-  showResult: () => navigate("result"),
-  share: () => navigate("share"),
+  toggleSolution() {
+    if (!state.dailySession?.revealed) return;
+    showSolution = !showSolution;
+    render();
+  },
+  showResult: () => navigate(screenFor(currentMode(), "result")),
+  share: () => navigate(screenFor(currentMode(), "share")),
   home() {
     history.replaceState({ depth: 0 }, "", "#/home");
     render({ resetScroll: true });
@@ -189,7 +298,7 @@ const actions = {
     render();
   },
   async copyText(_, button) {
-    const { text } = shareData(state);
+    const { text } = shareData(state, new Date(), currentMode());
     try {
       await navigator.clipboard.writeText(text);
       button.querySelector("span").textContent = "Copied";
@@ -200,7 +309,7 @@ const actions = {
     }
   },
   async shareImage() {
-    const data = shareData(state);
+    const data = shareData(state, new Date(), currentMode());
     const blob = await drawShareCard(data);
     const file = new File([blob], `${appSlug}.png`, { type: "image/png" });
     if (isNative) {
@@ -231,6 +340,7 @@ root.addEventListener("click", event => {
 });
 
 root.addEventListener("keydown", event => {
+  if (confirmReveal && event.key === "Escape") actions.cancelReveal();
   if (currentScreen() !== "menu") return;
   if (event.key === "Escape") actions.closeMenu();
   // Keep Tab cycling inside the open menu instead of leaving the page.
@@ -252,11 +362,17 @@ root.addEventListener("keydown", event => {
 
 let ticks = 0;
 setInterval(() => {
-  if (currentScreen() !== "play" || document.hidden || getStatus(state.session.game) !== "playing") return;
-  state.session.elapsed += 1;
+  const screen = currentScreen();
+  if ((screen !== "play" && screen !== "daily") || document.hidden) return;
+  const mode = modeOf(screen);
+  const session = sessionFor(state, mode);
+  if (getStatus(session.game) !== "playing") return;
+  const next = { ...session, elapsed: session.elapsed + 1 };
+  if (mode === "daily") state.dailySession = next;
+  else state.session = next;
   const clock = document.getElementById("clock");
-  if (clock) clock.textContent = formatTime(state.session.elapsed);
-  if (++ticks % 5 === 0) persist(saveSession(state.session));
+  if (clock) clock.textContent = formatTime(next.elapsed);
+  if (++ticks % 5 === 0) saveGame(mode);
 }, 1000);
 
 // --- Staying in sync -----------------------------------------------------------------------
@@ -266,11 +382,18 @@ setInterval(() => {
 // would show old numbers and overwrite newer saves when it finishes a game.
 
 async function reloadState() {
+  // A daily puzzle from before midnight stays while it's on screen; otherwise today's game is
+  // rebuilt from the freshly loaded save.
+  const keepDaily = currentMode() === "daily" && state.dailySession?.date !== toDateKey();
   try {
     Object.assign(state, await loadAll());
   } catch (err) {
     console.error("Failed to reload saved data", err);
     return;
+  }
+  if (!keepDaily) {
+    state.dailySession = null;
+    openToday();
   }
   hint = null;
   applySettingsTheme();
@@ -282,8 +405,13 @@ window.addEventListener("storage", event => {
   if (event.key === null || event.key.startsWith("CapacitorStorage.")) reloadState();
 });
 
+function saveGames() {
+  saveGame("tour");
+  if (state.dailySession) saveGame("daily");
+}
+
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) persist(saveSession(state.session));
+  if (document.hidden) saveGames();
   else reloadState();
 });
 
@@ -318,7 +446,21 @@ applySettingsTheme();
 render();
 hideSplash();   // apps only: the splash covered the first draw, so the saved theme never flashes
 
+// The daily puzzle list loads after the first draw; Home shows "Loading" on its card until then.
+loadPuzzles()
+  .then(list => {
+    puzzles = list;
+    openToday();
+    render();
+  })
+  .catch(err => console.error("Failed to load the daily puzzles", err));
+
 // Offline support and update prompts on the web. The native apps bundle their files already.
 if (import.meta.env.PROD && "serviceWorker" in navigator && !isNative) {
-  setupServiceWorker({ beforeReload: () => saveSession(state.session) });
+  setupServiceWorker({
+    beforeReload: () => Promise.all([
+      saveSession(state.session),
+      state.dailySession ? saveDaily(withCurrent(state.daily, state.dailySession)) : null,
+    ]),
+  });
 }

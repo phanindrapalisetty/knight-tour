@@ -10,6 +10,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` built but switched off or partial
 
 | Version | Branch | Highlights | Notes |
 |---|---|---|---|
+| v0.8.0 | `release/v0.8.0` | Daily puzzle: numbered clues, a rule of the day, one solution each, Monday easy to Sunday hard | [v0.8.0](release-notes/v0.8.0.md) |
 | v0.7.1 | `release/v0.7.1` | Privacy policy page at `/privacy/`, linked from the ☰ menu | [v0.7.1](release-notes/v0.7.1.md) |
 | v0.7.0 | `release/v0.7.0` | Android app id `com.bundlspaces.knightzigg`; app version from `package.json`; versioned test checklist | [v0.7.0](release-notes/v0.7.0.md) |
 | v0.6.1 | `release/v0.6.1` | Web app moves to knight-zigg.bundl-spaces.com; share messages link to it | [v0.6.1](release-notes/v0.6.1.md) |
@@ -96,7 +97,7 @@ Before making the repo private (after the app release)
 - [x] Open tabs stay in sync; data reloads when the app comes back into view
 - [x] App name and brand colors in one place (`app.config.js`)
 - [x] App icon: Closed tour, recolored to the Tournament palette; tile-less mark in the Home header
-- [~] Daily puzzle (placeholder card on Home; no puzzle logic yet)
+- [x] Daily puzzle on Home (v0.8.0; see Phase 6)
 - [x] Menu (☰) on Home holding board theme and appearance (v0.2.0) 
 - [ ] Test on real phones: Android Chrome, iPhone Safari
 
@@ -126,11 +127,12 @@ Native behavior (`src/native.js`; no-ops on the web)
 Release
 - [ ] Create the upload keystore (outside the repo) and back it up with its password in two places; Play App Signing holds the real app signing key, so a lost upload key can be reset, but it takes days
 - [x] Build a signed AAB in Android Studio (Build → Generate Signed App Bundle or APK): v0.7.0, `com.bundlspaces.knightzigg`, versionCode 700
-- [~] Play Console account ($25 one-time): personal account "Bundl Spaces" created; identity verification pending, then the contact phone number. **Create app** stays greyed out until both are done
+- [x] Play Console account ($25 one-time): personal account "Bundl Spaces", identity and phone verified; app created with package `com.bundlspaces.knightzigg`
 - [x] Privacy policy at https://knight-zigg.bundl-spaces.com/privacy/ (`src/privacy/`, on the subdomain so it survives the repo going private), linked from the ☰ menu (v0.7.1)
 - [x] Contact email for the policy and the Play listing: bundlspaces.app@gmail.com, set as `contactEmail` in `app.config.js` (v0.7.1)
-- [ ] Data safety form, content rating, target audience, store screenshots and description
-- [ ] Closed test with 12+ testers for 14 days (required for new personal accounts)
+- [x] Store graphics: 1024×500 feature graphic and six 1080×1920 screenshots rendered from the real app into `store/google-play/` (`npm run store:graphics`)
+- [x] Data safety form, content rating, target audience, store listing text
+- [~] Closed test with 12+ testers for 14 days (required for new personal accounts): v0.7.1 approved and live on the closed track (Nov 2026) with 8 testers; the 14 days start once 12 have opted in (aim for 14–15)
 - [ ] Production release
 
 ## Phase 4: PWA
@@ -154,8 +156,168 @@ Release
 - [ ] TestFlight beta
 - [ ] App Store review and release
 
-## Phase 6: Later
+## Phase 6: Daily puzzle, reminders and live updates
 
-- [ ] Daily puzzle logic (fixed start, blocked squares, difficulty rising Monday to Sunday)
-- [ ] Streak reminder notifications in the apps (`@capacitor/local-notifications`)
-- [ ] Live updates for the apps (Capgo or Capawesome), only if store review delays become a problem
+Doesn't depend on Phase 5, so it can come first; reminders and live updates start on Android and
+follow on iOS once that app exists. Each part is its own release, shipped to the closed test track
+(and later production) like any other: daily puzzle (v0.8.0), then reminders (v0.9.0); live updates
+only if needed. Everything stays on the device: no server, no account.
+
+### Daily puzzle (v0.8.0)
+
+The same puzzle for every player on a given day. A script builds the puzzles ahead of time,
+checks that each has exactly one solution, rates how hard it is, and assigns it to a date. The
+app ships the list as a JSON file and looks up today's puzzle by the local date, so it needs no
+server, plays offline, and the difficulty curve (easy on Monday, hard on Sunday) is set by hand.
+
+Each puzzle combines **numbered clues** (some move numbers shown on the board, as in Hidato) with
+**one rule of the day** that changes the board or the goal. The clues are what make the answer
+unique; the rule keeps each day different, and most rules share the same code.
+
+#### Game rules
+
+The base rule never changes: move the knight so it visits every playable square exactly once.
+On top of it:
+
+- **Clues.** Some squares show a number: the knight must land there on exactly that move. Clue 1
+  (the start) is always shown, and the knight is already standing on it when the puzzle opens.
+- **One solution.** Every daily puzzle has exactly one answer, checked by the solver before it's
+  accepted. So two players who solve it found the same tour, and times are fair to compare.
+- **The game enforces the rules; you can only get stuck.** A green dot appears only on a square
+  the next move may legally go to: a free playable square a knight's move away that has no clue
+  for a different move number. When the next move number has a clue, its square is the only
+  legal one. On a closed-tour day the last move must also land a knight's move from the start.
+  When no move is legal the game is "stuck", as in the Knight's Tour today.
+- **Undo** steps back one move at a time, down to the start square (never off the board).
+  **Restart** returns to the start square with the clues.
+- **Solved** means every playable square visited under the day's rule; with one solution, that
+  is always the stored solution.
+
+Rules of the day (each puzzle has exactly one):
+
+| Rule | What changes | Shown as | Note |
+|---|---|---|---|
+| Numbers | Nothing: plain square board, more clues than other days | Clue numbers only | The easiest days |
+| Blocked squares | A few squares can't be visited | A stone on the square | |
+| Start and finish | The final square is given too (clue N) | ⚑ on the final square | |
+| Closed tour | The last square must be a knight's move from the first | A ring around the start | Needs an even number of playable squares |
+| Odd shape | The board isn't a square: corners cut, a cross, a ring… | Missing squares aren't drawn | |
+| Marked squares only | Only the marked squares of a full board are played | Unmarked squares dimmed | |
+
+Blocked squares, odd shapes and marked squares are one rule underneath (a set of squares that
+aren't played); they differ only in how they're drawn. Start and finish is just clue N. So the
+engine needs three things: playable squares, clues, and an optional closed-tour check.
+
+#### Puzzle list (`scripts/daily-puzzles.mjs`, run by hand, output committed)
+
+- [x] Solver (`src/daily/solver.js`, pure, used by the script and the tests, not by the app): counts solutions up to 2, pruning paths that would strand a square (each square but the last needs a way in and out) or can't reach the next clue in time; Warnsdorff order finds tours fast
+- [x] Generator (`src/daily/generate.js`): a seeded random knight's tour over the day's board (a random walk for marked squares, so a solution always exists); reveal all its numbers, then hide clues one at a time in random order, keeping each hide only if the solver still finds exactly one solution and the rating stays within the weekday's band
+- [~] Rating 1–5 from how often the solver had to guess (steps at 10, 100, 1,000 and 10,000 guesses; over 100,000 is rejected as too hard); calibrate with playtest times
+- [x] Weekly curve as a table (`WEEK` in `src/daily/schedule.js`), a starting point to tune after playtesting:
+
+  | Day | Rule | Board | Rating |
+  |---|---|---|---|
+  | Monday | Numbers | 5×5 or 6×6 | 1 |
+  | Tuesday | Blocked squares | 6×6 | 2 |
+  | Wednesday | Start and finish | 6×6 or 7×7 | 2–3 |
+  | Thursday | Odd shape | about 7×7 | 3 |
+  | Friday | Marked squares only | 8×8 board, 30–40 marked | 3–4 |
+  | Saturday | Closed tour | 6×6 | 4 |
+  | Sunday | Closed tour or Numbers | 8×8, fewest clues | 5 |
+
+- [x] Schedule: one puzzle per date from the launch date, rule and size picked from the table by a seed from the date, so running the script again gives the same result
+- [x] Published dates never change (players compare and share them): the script only appends new dates and refuses to rebuild after the launch date; a test rebuilds the first week from the generator, so a change that would alter published puzzles fails
+- [x] First list covers a year: 365 puzzles, 127 KB (24 KB gzipped), built in about 80 seconds (`npm run daily:puzzles`); later lists are appended in a normal release
+- [x] Puzzle format in `src/daily/puzzles.json`, squares in chess notation so the file is readable:
+
+  ```json
+  { "n": 12, "date": "2027-01-14", "rule": "closed", "size": 6, "off": [],
+    "clues": { "1": "c3", "9": "e5", "20": "b2" }, "solution": "c3 e4 …", "rating": 4 }
+  ```
+
+  `n` is the puzzle number ("Daily #12"); `off` lists the squares not played (blocked, missing or unmarked, depending on `rule`); the solution is shipped for "Show solution" and future hints
+
+Checks (Vitest and CI)
+- [x] Every puzzle in the file: the solver finds exactly one solution and it equals the stored one; clue 1 is shown; the rating matches what the script computes; a closed-tour puzzle has an even number of playable squares
+- [x] Dates are consecutive with no gaps or repeats, and puzzle numbers rise by one
+- [x] The weekday table is followed: each date's rule, size and rating match its weekday
+- [x] `check-release.mjs` fails when fewer than 60 days of puzzles are left, so a new list ships in time
+
+#### In the app
+
+Game rules (`src/game.js`; the Knight's Tour keeps working unchanged)
+- [x] `createGame(size, { off, clues, closed })`; the Knight's Tour is the case with no off squares, no clues and an open tour
+- [x] Legal moves follow the rules above: off squares and squares clued for another move are never legal; a clued next move has one legal square; on closed days the final move must land a knight's move from the start
+- [x] `getTotal` counts playable squares only, so "won" still means every playable square visited
+- [x] Undo and restart stop at the start square; `fromMoves` takes the puzzle and rejects saves that break its rules
+- [x] Tests for each rule, on small hand-made puzzles; the existing Knight's Tour tests pass unchanged
+
+Today's puzzle (`src/daily/`)
+- [x] Look up today's local date (`toDateKey`, as the streak uses) in the list; the JSON is loaded with a dynamic import, so startup isn't slowed, and the service worker precaches it for offline play
+- [x] Before the first date (a clock set wrong): show puzzle #1. After the last date: start the list again from #1 until an app update brings more, and say so on the card
+- [x] Midnight: a puzzle started before midnight can still be finished and counts for the day it started; Home then shows the new one
+
+Saved data
+- [x] New storage key `daily`: the date, moves so far, elapsed time and undos; the puzzle itself comes from the list, so it's never stored
+- [x] Results per date (moves reached, solved, time), kept for a week view and lifetime counts: puzzles solved, solved without undo, best time per rule
+- [x] `parseDaily` accepts anything and returns a valid object, like the other `parse*` functions; a save from an earlier day is closed out, not resumed
+- [x] Finishing a daily (solved or stuck) counts toward the 🔥 streak through `recordPlay`; daily games don't change the per-size Knight's Tour stats
+
+Screens
+- [x] Home: the daily card shows today's mini board (clues, unplayed squares, start), the rule name, difficulty pips and size, and the button reads Play, Continue or Solved · See result, with the time once solved; replaces the "Coming soon" placeholder
+- [x] Play (route `#/daily`): the board drawn for the day's rule (stones, gaps, dimmed squares, ⚑, start ring), clue numbers on their squares, a one-line rule reminder ("Finish a knight's move from the start"), and a heading like "Daily #12 · Closed tour"
+- [x] Result and Share: "Solved" with time and undos, or "No moves left" with the squares reached; a **Solution** button while playing (and "Show solution" once stuck) shows the stored solution, numbered, after asking: seeing it ends the day's puzzle as played, not solved, so the answer can't be copied for a solve; the share card and text name the puzzle and rule, never the solution
+- [x] Accessibility: aria labels for clues, move numbers and unplayed squares ("c5, move 9", "c5, blocked"); clue and move numbers use colour pairs the theme tests already check, and the stone's contrast on both square colours is tested in every theme
+
+Release
+- [ ] Playtest two full weeks on the phone; tune the weekly table and the rating, then regenerate (before launch, nothing is published yet, so the whole list may still change)
+- [ ] Set `LAUNCH_DATE` in `src/daily/schedule.js` to the release date of v0.8.0 (it's 7 December 2026 for now, a Monday), then `npm run daily:puzzles -- --rebuild` for the first year
+- [x] Android checklist rows DAILY-01 to DAILY-13 (each rule, resume, midnight, offline, back); README features, daily puzzle section and project structure
+- [ ] Refresh store graphics (`npm run store:graphics`) and install screenshots to show the daily card
+- [ ] Update the Play listing text to mention the daily puzzle
+
+### Streak reminders (v0.9.0, apps only)
+
+An optional, local notification ("Keep your 🔥 5-day streak going") at a time the player picks,
+only on days they haven't played yet. No push server; on the web the setting is hidden.
+
+Setup
+- [ ] Install `@capacitor/local-notifications`, `npx cap sync android`
+- [ ] Small monochrome notification icon (`res/drawable/ic_stat_knight`), added to `scripts/android-icons.mjs`
+- [ ] Notification wrappers in `src/native.js` (schedule, cancel, ask permission); no-ops on the web like the rest
+
+Behavior
+- [ ] Off by default. A "Daily reminder" switch and time (default 19:00) in the ☰ menu, only shown in the apps
+- [ ] Ask for notification permission (Android 13+ `POST_NOTIFICATIONS`) only when the player turns the switch on; if they refuse, turn it back off and say how to allow it in system settings
+- [ ] Schedule one reminder per day for the next 7 days, skipping today once a game is finished; reschedule whenever the app opens, a game finishes or the setting changes
+- [ ] Inexact timing (`allowWhileIdle`), so no `SCHEDULE_EXACT_ALARM` permission, which Google Play restricts
+- [ ] The message uses the current streak; tapping it opens the app on Home (or straight into today's daily puzzle once v0.8.0 is out)
+- [ ] Settings save format to version 2 with `reminder: { on, time }`, upgrading version 1 saves (today `parseSettings` resets everything when the version doesn't match, so add a version 1 branch)
+- [ ] Tests: which days get a reminder for a given streak and setting, settings upgrade from version 1
+
+Release
+- [ ] Android checklist rows (`NOTIF-xx`): permission prompt and refusal, reminder arrives, none on a day already played, still arrives after restarting the phone, switching off cancels them
+- [ ] Privacy policy: mention optional reminders, scheduled on the device, no data sent; update "Last updated"
+- [ ] Re-check the Play data safety form (should stay "no data collected")
+
+### Live updates (only if store review delays become a problem)
+
+Ships new web code (`dist/`) straight to installed apps without a store review. Google Play allows
+this for code running in the WebView as long as the app's purpose doesn't change; native changes
+(plugins, permissions, Capacitor upgrades) still need a store release.
+
+Decide
+- [ ] Trigger: Play review or rollout delays actually hurt, e.g. an urgent bug fix waiting days; until then, skip this part
+- [ ] Choose a service: Capgo (hosted or self-hosted) or Capawesome Cloud; compare free tier, price at this size, offline behavior and rollback
+- [ ] Rule for which releases can go out live (web-only changes) and which need the store (anything under `android/` or a new plugin)
+
+Setup
+- [ ] Install the service's Capacitor plugin; the app checks for an update on launch and applies it on the next start, never mid-game
+- [ ] Native/web compatibility: each bundle records the native version it needs, so an update never reaches an app too old to run it
+- [ ] Rollback: if a new bundle fails to start, the app returns to the previous one automatically
+- [ ] CI: on a `v*` tag for a web-only release, upload the bundle to the service (API key as a GitHub secret)
+- [ ] Privacy policy and data safety form: the update service sees the app's requests (IP address, app version); update both
+
+Release
+- [ ] Try it on the closed test track first: install from Play, publish a test bundle, check it arrives, then roll it back
+- [ ] Android checklist rows (`LIVE-xx`); README section on when to use a live update vs a store release

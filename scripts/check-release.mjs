@@ -16,5 +16,13 @@ const notes = `release-notes/v${version}.md`;
 if (!existsSync(notes)) errors.push(`${notes} is missing`);
 else if (!readFileSync(notes, "utf8").trim()) errors.push(`${notes} is empty`);
 
+// The daily puzzle list must last well past this release, so a new list ships in time.
+const MIN_DAYS_LEFT = 60;
+const puzzles = JSON.parse(readFileSync("src/daily/puzzles.json", "utf8"));
+const daysLeft = Math.round((Date.parse(puzzles.at(-1).date) - Date.now()) / 86_400_000);
+if (daysLeft < MIN_DAYS_LEFT) {
+  errors.push(`the daily puzzles run out on ${puzzles.at(-1).date}, in ${daysLeft} days; add more with npm run daily:puzzles -- --days ${puzzles.length + 365}`);
+}
+
 for (const e of errors) console.error(`::error::${e}`);   // shows as a red annotation in GitHub
 process.exit(errors.length ? 1 : 0);

@@ -1,34 +1,14 @@
 // A day counts toward the streak once the player finishes a game (won or stuck).
 // Dates are local calendar days ("YYYY-MM-DD"), so the streak follows the player's midnight.
+import { DATE_RE, toDateKey, addDays, daysBetween, weekdayOf } from "./dates.js";
+
+export { toDateKey };
 
 export const STREAK_VERSION = 2;
 const KEEP_DAYS = 14;   // enough history to draw the current Monday–Sunday week
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function emptyStreak() {
   return { version: STREAK_VERSION, current: 0, best: 0, lastPlayed: null, days: [] };
-}
-
-export function toDateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-// Calendar arithmetic on date keys, done in UTC so DST shifts never produce 23- or 25-hour "days".
-function keyToUtc(key) {
-  const [y, m, d] = key.split("-").map(Number);
-  return Date.UTC(y, m - 1, d);
-}
-
-function addDays(key, n) {
-  const date = new Date(keyToUtc(key) + n * 86_400_000);
-  return date.toISOString().slice(0, 10);
-}
-
-function daysBetween(fromKey, toKey) {
-  return Math.round((keyToUtc(toKey) - keyToUtc(fromKey)) / 86_400_000);
 }
 
 export function recordPlay(streak, today = toDateKey()) {
@@ -59,7 +39,7 @@ export function playedToday(streak, today = toDateKey()) {
 
 // Monday to Sunday of the week containing `today`, each marked done / today / missed / future.
 export function weekView(streak, today = toDateKey()) {
-  const weekday = (new Date(keyToUtc(today)).getUTCDay() + 6) % 7;   // 0 = Monday
+  const weekday = weekdayOf(today);   // 0 = Monday
   const monday = addDays(today, -weekday);
   const played = new Set(streak.days);
   return ["M", "T", "W", "T", "F", "S", "S"].map((label, i) => {

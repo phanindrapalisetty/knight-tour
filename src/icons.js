@@ -25,6 +25,7 @@ export const back = stroke('<path d="M15 5l-7 7 7 7"/>', 20, 2.2);
 export const close = stroke('<path d="M6 6l12 12M18 6L6 18"/>', 18, 2.2);
 export const undo = stroke('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>');
 export const hint = stroke('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>');
+export const eye = stroke('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
 export const restart = stroke('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>');
 export const share = stroke('<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>', 18, 2.2);
 export const menu = stroke('<path d="M4 7h16M4 12h16M4 17h16"/>', 20, 2);

@@ -1,5 +1,7 @@
-import { SIZES, getStatus } from "../game.js";
+import { SIZES, getStatus, getScore } from "../game.js";
 import { renderMenu } from "./menu.js";
+import { miniCells } from "./board.js";
+import { RULES } from "../daily/rules.js";
 import { displayedStreak, playedToday, weekView } from "../streak.js";
 import { sizeStats } from "../stats.js";
 import { formatTime, plural } from "../format.js";
@@ -36,21 +38,47 @@ function streakCard(streak) {
     </section>`;
 }
 
-// Placeholder until the daily puzzle logic exists.
-function dailyCard() {
-  const mini = Array.from({ length: 49 }, (_, i) =>
-    `<span class="${(Math.floor(i / 7) + i % 7) % 2 ? "sq-dark" : "sq-light"}"></span>`).join("");
+// Difficulty as five pips, e.g. ●●●○○ for 3.
+const pips = rating => `<span class="pips" role="img" aria-label="Difficulty ${rating} of 5">${
+  Array.from({ length: 5 }, (_, i) => `<span class="${i < rating ? "pip-on" : ""}"></span>`).join("")}</span>`;
+
+function dailyButton(session, solved) {
+  const status = getStatus(session.game);
+  if (status === "won") return `<button class="btn btn-outline btn-large" data-action="playDaily">${icon.check}Solved · See result</button>`;
+  if (session.revealed) return `<button class="btn btn-outline btn-large" data-action="playDaily">${icon.eye}See the solution</button>`;
+  const started = getScore(session.game) > 1 || session.counted;
+  return `<button class="btn btn-primary btn-large" data-action="playDaily">${started ? "Continue" : solved ? "Play again" : "Play"} ${icon.arrowRight(16)}</button>`;
+}
+
+// Today's puzzle, once the list has loaded (state.dailySession).
+function dailyCard(state) {
+  const session = state.dailySession;
+  if (!session) {
+    return `
+      <section class="card daily-card" aria-label="Daily puzzle" aria-busy="true">
+        <span class="eyebrow">Daily puzzle</span>
+        <span class="muted">Loading today's puzzle…</span>
+      </section>`;
+  }
+  const { puzzle } = session;
+  const rule = RULES[puzzle.rule];
+  const result = state.daily.results[session.date];
+  const status = result?.won
+    ? `Solved in ${formatTime(result.time)}${result.undos ? "" : ", no undos"}.`
+    : session.revealed ? "You looked at the solution. A new puzzle comes tomorrow." : rule.reminder;
   return `
     <section class="card daily-card" aria-label="Daily puzzle">
       <div class="daily-body">
-        <div class="mini-board" aria-hidden="true">${mini}</div>
+        <div class="mini-board" style="--n:${puzzle.size}" aria-hidden="true">${miniCells(puzzle)}</div>
         <div class="daily-text">
-          <span class="eyebrow">Daily puzzle</span>
-          <span class="daily-title">Coming soon</span>
-          <span class="muted">A new puzzle every day, getting harder from Monday to Sunday.</span>
+          <span class="eyebrow">Daily #${puzzle.n}${state.daily.solved ? ` · ${state.daily.solved} solved` : ""}</span>
+          <span class="daily-title">${rule.name}</span>
+          <span class="daily-meta">${pips(puzzle.rating)}<span class="muted small">${puzzle.size}×${puzzle.size}</span></span>
+          <span class="muted small">${status}</span>
         </div>
       </div>
-      <button class="btn btn-primary btn-large" disabled>Coming soon</button>
+      ${state.dailyRepeat ? `<p class="muted small">You've played every puzzle so far: this is an earlier one again. Update the app for new puzzles.</p>` : ""}
+      ${dailyButton(session, result?.won)}
     </section>`;
 }
 
@@ -97,7 +125,7 @@ export function renderHome(state, { menuOpen = false } = {}) {
         <button class="icon-btn menu-btn" data-action="openMenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menu" aria-expanded="${menuOpen}">${icon.menu}</button>
       </header>
       ${streakCard(state.streak)}
-      ${dailyCard()}
+      ${dailyCard(state)}
       ${tourSection(state)}
     </div>
     ${menuOpen ? renderMenu(state) : ""}`;

@@ -1,63 +1,54 @@
 import { getLegalMoves, getScore, getTotal, getStatus, toNotation } from "../game.js";
 import { MAX_HINTS } from "../session.js";
 import { FEATURES } from "../features.js";
+import { RULES } from "../daily/rules.js";
 import { formatTime, plural } from "../format.js";
+import { boardLabels, playCells } from "./board.js";
+import { sessionFor, titleFor, revealConfirm } from "./mode.js";
 import * as icon from "../icons.js";
-import app from "../../app.config.js";
 
-const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+export { boardLabels };
 
-export function boardLabels(size) {
-  const ranks = Array.from({ length: size }, (_, i) => `<span>${size - i}</span>`).join("");
-  const files = Array.from({ length: size }, (_, i) => `<span>${"abcdefgh"[i]}</span>`).join("");
-  return { ranks, files };
+function legend(daily) {
+  return `
+    <div class="legend small muted" aria-label="Legend">
+      <span><span class="legend-dot"></span>Possible move</span>
+      ${daily
+        ? `<span><span class="clue legend-badge">9</span>Clue: land here on move 9</span>`
+        : `<span>${icon.cross(12)}Visited</span>`}
+    </div>`;
 }
 
-function cells(game, hint) {
-  const legal = getLegalMoves(game);
-  const out = [];
-  for (let y = 0; y < game.size; y++) {
-    for (let x = 0; x < game.size; x++) {
-      const sq = toNotation(x, y, game.size);
-      const shade = (x + y) % 2 ? "sq-dark" : "sq-light";
-      if (same(game.knight, [x, y])) {
-        out.push(`<button class="cell sq-current" aria-label="${sq}, knight here" data-action="tap" data-x="${x}" data-y="${y}">${icon.knight("70%", "var(--accent)")}</button>`);
-      } else if (legal.some(m => same(m, [x, y]))) {
-        const hinted = same(hint, [x, y]);
-        out.push(`<button class="cell ${shade}" aria-label="${sq}, ${hinted ? "suggested move" : "move here"}" data-action="tap" data-x="${x}" data-y="${y}"><span class="${hinted ? "dot dot-hint" : "dot"}"></span></button>`);
-      } else if (game.board[y][x] !== -1) {
-        out.push(`<button class="cell ${shade}" aria-label="${sq}, visited" disabled>${icon.cross("55%")}</button>`);
-      } else {
-        const idle = !game.knight;
-        out.push(`<button class="cell ${shade}" aria-label="${sq}${idle ? ", start here" : ""}" ${idle ? `data-action="tap" data-x="${x}" data-y="${y}"` : "disabled"}></button>`);
-      }
-    }
-  }
-  return out.join("");
-}
-
-export function renderPlay(state, hint) {
-  const { session, settings } = state;
+// `mode` is "tour" for the Knight's Tour or "daily" for today's puzzle (see mode.js).
+// `confirmReveal` shows the "Show the solution?" question over the controls.
+export function renderPlay(state, hint, mode = "tour", { confirmReveal = false } = {}) {
+  const session = sessionFor(state, mode);
+  const daily = mode === "daily";
+  const puzzle = daily ? session.puzzle : null;
   const { game } = session;
   const status = getStatus(game);
   const count = getScore(game);
   const total = getTotal(game);
   const legal = getLegalMoves(game).length;
   const hintsLeft = MAX_HINTS - session.hintsUsed;
+  const showHints = FEATURES.hints && !daily;
   const { ranks, files } = boardLabels(game.size);
+  const { title, chip } = titleFor(session, mode);
   const movesText = { idle: "Tap any square to start", won: "Solved", stuck: "No moves left" }[status]
     ?? `${plural(legal, "move")} available`;
   const cur = game.knight ? toNotation(...game.knight, game.size) : "";
+  // A daily puzzle starts with the knight placed, so there's nothing to undo before move 2.
+  const atStart = daily ? count <= 1 : status === "idle";
 
   return `
     <div class="screen play" style="--n:${game.size}">
       <header class="topbar">
         <button class="icon-btn" data-action="back" aria-label="Back to home">${icon.back}</button>
         <div class="topbar-title">
-          <span class="title">${app.tourModeName}</span>
-          <span class="chip">${game.size}×${game.size} · open board</span>
+          <span class="title">${title}</span>
+          <span class="chip">${chip}</span>
         </div>
-        ${settings.timed
+        ${daily || state.settings.timed
           ? `<div class="clock mono" id="clock" role="timer" aria-label="Time elapsed">${formatTime(session.elapsed)}</div>`
           : `<div class="topbar-spacer"></div>`}
       </header>
@@ -68,18 +59,16 @@ export function renderPlay(state, hint) {
           <span class="muted small strong">${movesText}</span>
         </div>
         <div class="bar"><div style="width:${Math.round(count / total * 100)}%"></div></div>
+        ${daily ? `<p class="rule-reminder small"><b>${RULES[puzzle.rule].name}.</b> ${RULES[puzzle.rule].reminder}</p>` : ""}
       </div>
 
       <div class="board-area">
         <div class="ranks mono" aria-hidden="true">${ranks}</div>
-        <div class="board" role="grid" aria-label="Chess board">${cells(game, hint)}</div>
+        <div class="board" role="grid" aria-label="Chess board">${playCells(game, { hint, puzzle })}</div>
         <div class="files mono" aria-hidden="true">${files}</div>
       </div>
 
-      <div class="legend small muted" aria-label="Legend">
-        <span><span class="legend-dot"></span>Possible move</span>
-        <span>${icon.cross(12)}Visited</span>
-      </div>
+      ${legend(daily)}
 
       ${status === "stuck" ? `
         <div class="banner banner-stuck" role="status">
@@ -95,15 +84,18 @@ export function renderPlay(state, hint) {
           <span class="small">See your result</span>
         </button>` : ""}
 
+      ${confirmReveal && daily && status !== "won" ? revealConfirm() : ""}
+
       <div class="actions">
-        <button class="action-btn" data-action="undo" ${status === "idle" ? "disabled" : ""}>${icon.undo}Undo</button>
-        ${FEATURES.hints ? `
+        <button class="action-btn" data-action="undo" ${atStart ? "disabled" : ""}>${icon.undo}Undo</button>
+        ${showHints ? `
         <button class="action-btn" data-action="hint" ${status !== "playing" || hintsLeft === 0 ? "disabled" : ""}>
           ${icon.hint}Hint
           <span class="badge mono ${hintsLeft ? "" : "badge-empty"}" aria-label="${hintsLeft} of ${MAX_HINTS} hints left">${hintsLeft}/${MAX_HINTS}</span>
         </button>` : ""}
-        <button class="action-btn" data-action="restart" ${status === "idle" ? "disabled" : ""}>${icon.restart}Restart</button>
+        <button class="action-btn" data-action="restart" ${atStart ? "disabled" : ""}>${icon.restart}Restart</button>
+        ${daily ? `<button class="action-btn" data-action="askReveal" ${status === "won" ? "disabled" : ""}>${icon.eye}Solution</button>` : ""}
       </div>
-      ${FEATURES.hints && hintsLeft === 0 && status === "playing" ? `<p class="muted small" role="status">You've used all ${MAX_HINTS} hints for this game.</p>` : ""}
+      ${showHints && hintsLeft === 0 && status === "playing" ? `<p class="muted small" role="status">You've used all ${MAX_HINTS} hints for this game.</p>` : ""}
     </div>`;
 }
